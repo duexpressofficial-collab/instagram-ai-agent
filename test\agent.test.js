@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {Store} from '../src/store.js';
+import {respond} from '../src/agent.js';
+import {events,validSignature} from '../src/webhook.js';
+import {config} from '../src/config.js';
+const ai=async()=>null;
+test('signature checks exact bytes and rejects missing or wrong signature',()=>{const raw=Buffer.from('{"a":1}'), sig='sha256='+createHmac('sha256','secret').update(raw).digest('hex'); assert.equal(validSignature(raw,sig,'secret'),true); assert.equal(validSignature(Buffer.from('{}'),sig,'secret'),false); assert.equal(validSignature(raw,'','secret'),false);});
+test('filters echoes and extracts batched text messages',()=>{const e={sender:{id:'1'},message:{mid:'x',text:'hello'}}; assert.deepEqual(events({object:'instagram',entry:[{messaging:[e,{...e,message:{...e.message,is_echo:true}}]}]}),[{sender:'1',mid:'x',text:'hello'}]);});
+test('booking records a lead and pauses bot for human, then resume',async()=>{const s=new Store(':memory:'); assert.match(await respond(s,'1','запись',ai),/имя/); assert.match(await respond(s,'1','Анна, стрижка, завтра',ai),/сохранена/); assert.equal(s.leads().length,1); assert.equal(await respond(s,'1','ещё',ai),null); s.set('1','bot','ru'); assert.match(await respond(s,'1','оператор',ai),/оператору/); s.close();});
+test('FAQ and Tajik support, idempotency and fail closed config',async()=>{const s=new Store(':memory:'); assert.equal(await respond(s,'2','нарх чанд?',ai,[{keywords:['нарх'],answers:{tg:'Нархро пурсед'}}]),'Нархро пурсед'); assert.equal(s.claim('a'),true); assert.equal(s.claim('a'),false); s.release('a'); assert.equal(s.claim('a'),true); assert.throws(()=>config({MODE:'live'})); s.close();});

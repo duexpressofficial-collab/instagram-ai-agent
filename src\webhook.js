@@ -1,0 +1,3 @@
+import {createHmac,timingSafeEqual} from 'node:crypto';
+export function validSignature(raw,header,secret) { if (!secret || !/^sha256=[a-f0-9]{64}$/i.test(header || '')) return false; const expected=createHmac('sha256',secret).update(raw).digest(); const actual=Buffer.from(header.slice(7),'hex'); return actual.length===expected.length && timingSafeEqual(expected,actual); }
+export function events(body) { if (body.object !== 'instagram' || !Array.isArray(body.entry)) return []; return body.entry.flatMap(e => Array.isArray(e.messaging) ? e.messaging : []).filter(e => e.sender?.id && e.message?.mid && typeof e.message.text === 'string' && !e.message.is_echo).map(e => ({sender:String(e.sender.id),mid:String(e.message.mid),text:e.message.text.slice(0,4000)})); }
